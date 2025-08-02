@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vendor Order Dashboard</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .container {
+      max-width: 900px;
+      margin: auto;
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #eee;
+    }
+    img {
+      max-width: 100px;
+      height: auto;
+      border-radius: 4px;
+    }
+    #login-form {
+      margin-bottom: 20px;
+    }
+    #logout-btn {
+      float: right;
+      cursor: pointer;
+      color: red;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Vendor Dashboard <span id="logout-btn" style="display:none;">Logout</span></h2>
+    <div id="login-form">
+      <label for="password">Enter Password:</label>
+      <input type="password" id="password" />
+      <button onclick="login()">Login</button>
+      <p id="login-error" style="color:red;"></p>
+    </div>
+
+    <div id="orders" style="display:none;">
+      <h3>Orders for: <span id="vendor-name"></span></h3>
+      <div id="order-table"></div>
+    </div>
+  </div>
+
+  <script>
+    const vendorSheetURL = 'https://docs.google.com/spreadsheets/d/1uaBGobpNJpehsXge7fBG95518HlkQB1Fuy72XcT3xiI/gviz/tq?tqx=out:json';
+    const orderSheetURL = 'https://docs.google.com/spreadsheets/d/154gqqhLo2Cst4ciNrsA5ihKeWGiuT2lHwXuQKp1xWlE/gviz/tq?tqx=out:json';
+
+    let vendors = {};
+
+    async function fetchVendors() {
+      const res = await fetch(vendorSheetURL);
+      const text = await res.text();
+      const json = JSON.parse(text.substring(47).slice(0, -2));
+      json.table.rows.forEach(row => {
+        const name = row.c[0]?.v;
+        const pass = row.c[1]?.v;
+        if (name && pass) vendors[pass] = name;
+      });
+    }
+
+    async function login() {
+      const pass = document.getElementById('password').value;
+      const name = vendors[pass];
+      if (!name) {
+        document.getElementById('login-error').innerText = 'Invalid password.';
+        return;
+      }
+      document.getElementById('vendor-name').innerText = name;
+      document.getElementById('login-form').style.display = 'none';
+      document.getElementById('orders').style.display = 'block';
+      document.getElementById('logout-btn').style.display = 'inline';
+      loadOrders(name);
+    }
+
+    function logout() {
+      location.reload();
+    }
+
+    document.getElementById('logout-btn').addEventListener('click', logout);
+
+    async function loadOrders(vendorName) {
+      const res = await fetch(orderSheetURL);
+      const text = await res.text();
+      const json = JSON.parse(text.substring(47).slice(0, -2));
+      const cols = json.table.cols.map(col => col.label);
+      const rows = json.table.rows;
+
+      const table = document.createElement('table');
+      const thead = document.createElement('thead');
+      const headRow = document.createElement('tr');
+      cols.forEach(col => {
+        const th = document.createElement('th');
+        th.innerText = col;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      rows.forEach(row => {
+        const rowVendor = row.c[0]?.v; // Assuming Vendor column is first
+        if (rowVendor !== vendorName) return;
+
+        const tr = document.createElement('tr');
+        row.c.forEach(cell => {
+          const td = document.createElement('td');
+          const val = cell?.v || '';
+          if (typeof val === 'string' && val.match(/^https?:\/\//)) {
+            td.innerHTML = `<img src="${val}" />`;
+          } else {
+            td.innerText = val;
+          }
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+
+      document.getElementById('order-table').appendChild(table);
+    }
+
+    fetchVendors();
+  </script>
+</body>
+</html>
